@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main, portfolio-upgrade]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Scripts shell (ShellCheck est préinstallé)
+        run: shellcheck --severity=warning tests/*.sh MPI/scripts/*.sh MPI+OpenMPI/scripts/*.sh
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Installer OpenMPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential openmpi-bin libopenmpi-dev
+      - name: Compiler et tester
+        run: |
+          make
+          make -j2 test
+      - name: Exemples du README
+        run: |
+          mpirun --oversubscribe -np 4 MPI/bucket_sort_mpi 1000000
+          mpirun --oversubscribe -np 4 MPI/topk_mpi 1000000 100
+          mpirun --oversubscribe -np 2 MPI+OpenMPI/bin/bucket_sort_hybrid 1000000 4
+      - name: Compiler avec les avertissements traités comme des erreurs
+        run: |
+          make -B -C MPI CFLAGS="-Wall -Wextra -Werror -O3 -std=c99"
+          make -B -C MPI+OpenMPI CFLAGS="-Wall -Wextra -Werror -O3 -std=c99 -fopenmp"
+
+  plot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Graphiques à partir des CSV
+        run: |
+          python3 -m venv .venv && . .venv/bin/activate
+          pip install -r requirements.txt
+          make plot

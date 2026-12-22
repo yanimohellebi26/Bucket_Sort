@@ -69,7 +69,7 @@ echo ""
 echo "=== Résumé des temps moyens (secondes) ==="
 echo "num_procs,array_size,k,mean_time,std_dev" > results/topk_summary.csv
 
-awk -F',' 'NR>1 {
+LC_NUMERIC=C awk -F',' 'NR>1 {
     key = $1","$2","$3;
     sum[key] += $5;
     sumsq[key] += $5*$5;

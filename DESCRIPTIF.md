@@ -10,7 +10,7 @@ Shows how a classic sorting algorithm can be redesigned for distributed memory s
 
 ## How it works
 
-Each MPI process is assigned a bucket of the value range. The root process broadcasts the data, each worker sorts its own bucket locally, and the results are gathered back in order. The Top-K variant uses a similar pipeline but terminates early once the K largest values are confirmed. A Python plotting script visualises throughput across process counts.
+Each MPI process is assigned a bucket of the value range. The root process scatters the data, processes exchange values so that each one holds its own bucket, each worker sorts its bucket locally, and the results are gathered back in order. The Top-K variant skips the exchange: each process keeps only its K largest values and the root merges these candidates. A Python plotting script visualises run time and speedup across process counts.
 
 ## Status
 

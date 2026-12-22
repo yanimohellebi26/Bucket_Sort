@@ -1,171 +1,151 @@
-# Bucket Sort Distribué avec MPI
+# Bucket Sort distribué avec MPI
 
-## Description du Projet
+[![CI](https://github.com/yanimohellebi26/Bucket_Sort/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yanimohellebi26/Bucket_Sort/actions/workflows/ci.yml)
 
-Ce projet implémente l'algorithme **Bucket Sort** de manière distribuée en utilisant **MPI** (Message Passing Interface) et le langage **C**. Il comprend également une variante optimisée pour l'extraction des **Top-K** plus grandes valeurs.
+Tri distribué et extraction des K plus grandes valeurs (Top-K) en C avec MPI, plus une variante hybride MPI + OpenMP. Chaque programme compare son résultat au tri séquentiel des mêmes données, et des scripts mesurent les temps selon le nombre de processus.
 
-## Structure du Projet
+Projet de Master 1, décembre 2025.
 
-```
-Bucket_Sort/
-├── src/
-│   ├── bucket_sort_mpi.c    # Implémentation du Bucket Sort distribué
-│   └── topk_mpi.c           # Implémentation du Top-K distribué
-├── scripts/
-│   ├── benchmark_bucket_sort.sh  # Script de benchmark pour Bucket Sort
-│   ├── benchmark_topk.sh         # Script de benchmark pour Top-K
-│   ├── run_all_benchmarks.sh     # Script pour lancer tous les benchmarks
-│   └── plot_results.py           # Script Python pour générer les graphiques
-├── results/                  # Dossier des résultats (généré automatiquement)
-├── Makefile                  # Fichier de compilation
-└── README.md                 # Ce fichier
-```
+## Démarrage rapide
 
-## Prérequis
-
-- **Compilateur MPI** : `mpicc` (OpenMPI ou MPICH)
-- **Python 3** avec les bibliothèques : `pandas`, `matplotlib`, `numpy`
-
-### Installation des dépendances
+Il faut GCC, `make` et OpenMPI :
 
 ```bash
-# Ubuntu/Debian
-sudo apt-get install openmpi-bin libopenmpi-dev
-pip3 install pandas matplotlib numpy
-
+# Ubuntu / Debian
+sudo apt-get install build-essential openmpi-bin libopenmpi-dev
 # Arch Linux
-sudo pacman -S openmpi
-pip install pandas matplotlib numpy
+sudo pacman -S base-devel openmpi
 ```
 
-## Compilation
+Puis :
 
 ```bash
-# Compilation standard (optimisée)
-make
-
-# Compilation en mode debug
-make debug
-
-# Nettoyage
-make clean
+git clone https://github.com/yanimohellebi26/Bucket_Sort.git
+cd Bucket_Sort
+make            # compile les deux versions
+make -j2 test   # 60 cas de test
 ```
 
-## Utilisation
-
-### Bucket Sort Distribué
+Trier 1 million d'entiers avec 4 processus :
 
 ```bash
-# Syntaxe: mpirun -np <nb_processus> ./bucket_sort_mpi <taille_tableau>
-
-# Exemple avec 4 processus et 1 million d'éléments
-mpirun -np 4 ./bucket_sort_mpi 1000000
-
-# Exemple avec 8 processus et 10 millions d'éléments
-mpirun -np 8 ./bucket_sort_mpi 10000000
+mpirun --oversubscribe -np 4 MPI/bucket_sort_mpi 1000000
 ```
 
-### Top-K Extraction
+Extraire les 100 plus grandes valeurs :
 
 ```bash
-# Syntaxe: mpirun -np <nb_processus> ./topk_mpi <taille_tableau> <k>
-
-# Exemple: extraire les 100 plus grandes valeurs avec 4 processus
-mpirun -np 4 ./topk_mpi 1000000 100
-
-# Exemple: extraire les 1000 plus grandes valeurs avec 8 processus
-mpirun -np 8 ./topk_mpi 10000000 1000
+mpirun --oversubscribe -np 4 MPI/topk_mpi 1000000 100
 ```
 
-## Benchmarks
-
-### Lancer tous les benchmarks
+Version hybride, 2 processus de 4 threads :
 
 ```bash
-make benchmark
+mpirun --oversubscribe -np 2 MPI+OpenMPI/bin/bucket_sort_hybrid 1000000 4
 ```
 
-### Benchmarks individuels
-
-```bash
-# Bucket Sort seulement
-make benchmark-bucket
-
-# Top-K seulement
-make benchmark-topk
-
-# Générer les graphiques
-make plot
-```
+`--oversubscribe` autorise OpenMPI à lancer plus de processus que la machine n'a de cœurs. MPICH ne connaît pas cette option.
 
 ## Algorithmes
 
-### 1. Bucket Sort Distribué
+### Bucket Sort
 
-L'algorithme Bucket Sort distribué fonctionne en plusieurs étapes :
+Exemple avec 3 processus et des valeurs entre 0 et 99 :
 
-1. **Distribution** : Le processus 0 génère les données et les distribue équitablement entre tous les processus (via `MPI_Scatterv`)
+```mermaid
+flowchart TB
+    D["Processus 0 : 45 12 89 3 67 23"]
+    D -->|MPI_Scatterv| A0["P0 : 45 12"]
+    D -->|MPI_Scatterv| A1["P1 : 89 3"]
+    D -->|MPI_Scatterv| A2["P2 : 67 23"]
+    A0 --> X{{"MPI_Alltoallv : chaque valeur part vers le processus de son intervalle"}}
+    A1 --> X
+    A2 --> X
+    X --> B0["P0, valeurs 0 à 33 : 12 3 23"]
+    X --> B1["P1, valeurs 34 à 66 : 45"]
+    X --> B2["P2, valeurs 67 à 99 : 89 67"]
+    B0 -->|qsort| C0["3 12 23"]
+    B1 -->|qsort| C1["45"]
+    B2 -->|qsort| C2["67 89"]
+    C0 -->|MPI_Gatherv| R["Processus 0 : 3 12 23 45 67 89"]
+    C1 -->|MPI_Gatherv| R
+    C2 -->|MPI_Gatherv| R
+```
 
-2. **Création des buckets** : Chaque processus partitionne ses données locales en P buckets (P = nombre de processus), où le bucket i contient les valeurs dans l'intervalle `[i * range, (i+1) * range)`
+1. Le processus 0 génère les données et les répartit à parts égales (`MPI_Scatterv`).
+2. Chaque processus classe sa part en P buckets, un par intervalle de valeurs.
+3. Les processus échangent leurs buckets (`MPI_Alltoallv`) : le processus i reçoit toutes les valeurs de l'intervalle i.
+4. Chaque processus trie son bucket avec `qsort`.
+5. Le processus 0 rassemble les buckets triés, déjà dans l'ordre (`MPI_Gatherv`).
 
-3. **Échange All-to-All** : Les processus échangent les buckets entre eux via `MPI_Alltoallv`. Après cette étape, le processus i possède toutes les valeurs de l'intervalle i
+Le tri local coûte O(N/P · log(N/P)) si les valeurs sont réparties uniformément. Les étapes 1 et 5 font passer les N valeurs par le processus 0.
 
-4. **Tri local** : Chaque processus trie son bucket localement avec `qsort`
+### Top-K
 
-5. **Rassemblement** : Les buckets triés sont rassemblés sur le processus 0 via `MPI_Gatherv`
+Chaque processus trie sa part en ordre décroissant et n'envoie que ses K premières valeurs. Le processus 0 trie ces K × P candidats au plus et garde les K premiers. Il n'y a pas d'échange All-to-All.
 
-**Complexité** : O(n/p * log(n/p)) pour le tri local + O(n) pour les communications
+### Variante hybride
 
-### 2. Top-K Distribué
+[`MPI+OpenMPI/`](MPI+OpenMPI/README.md) ajoute des threads OpenMP dans chaque processus et fusionne le Top-K par réduction arborescente. Les threads y apportent moins que des processus MPI supplémentaires, car le bucket est retrié en entier après le tri parallèle. `make compare` mesure l'écart.
 
-L'extraction des K plus grandes valeurs utilise une approche optimisée :
+## Résultats
 
-1. **Distribution** : Identique au Bucket Sort
+Temps moyens sur 5 exécutions pour 10 millions d'entiers, sur une seule machine ([`MPI/results/`](MPI/results/)) :
 
-2. **Tri local décroissant** : Chaque processus trie ses données en ordre décroissant
+| Processus | Bucket Sort (s) | Accélération | Top-K, K = 1000 (s) | Accélération |
+|---:|---:|---:|---:|---:|
+| 1 | 1,019 | 1,00 | 0,926 | 1,00 |
+| 2 | 0,510 | 2,00 | 0,463 | 2,00 |
+| 4 | 0,284 | 3,59 | 0,243 | 3,80 |
+| 8 | 0,163 | 6,26 | 0,132 | 7,00 |
+| 16 | 0,132 | 7,73 | 0,094 | 9,84 |
 
-3. **Sélection locale** : Chaque processus garde ses K meilleurs éléments locaux
+![Temps d'exécution et accélération du Bucket Sort pour 100 000, 1 million et 10 millions d'entiers](MPI/results/bucket_sort_performance.png)
 
-4. **Fusion** : Le processus 0 collecte les top-K locaux et effectue une fusion finale
+L'accélération reste proche de l'idéal jusqu'à 4 processus, puis s'en écarte. À 16 processus, le tri de 100 000 entiers est plus lent qu'à 8.
 
-**Avantages par rapport au tri complet** :
-- Communication réduite : chaque processus envoie au maximum K éléments
-- Tri partiel suffisant quand K << N
+![Temps d'exécution et accélération du Top-K pour K = 100, 1000 et 10 000](MPI/results/topk_performance.png)
 
-## Résultats Attendus
+La valeur de K change peu le temps, puisque chaque processus trie toute sa part quel que soit K.
 
-### Courbes de Performance
+![Comparaison du Bucket Sort et du Top-K sur 10 millions d'entiers](MPI/results/comparison.png)
 
-Les benchmarks génèrent automatiquement :
-- `results/bucket_sort_performance.png` : Temps et accélération du Bucket Sort
-- `results/topk_performance.png` : Temps et accélération du Top-K
-- `results/comparison.png` : Comparaison des deux algorithmes
+Le Top-K gagne 9 % sur le tri complet avec 1 processus et 29 % avec 16.
 
-### Interprétation
+Le modèle de la machine n'a pas été noté lors des mesures : les temps absolus varieront chez vous.
 
-**Facteurs limitant l'accélération** :
-- **Loi d'Amdahl** : La fraction séquentielle (génération des données, vérification) limite l'accélération maximale
-- **Communication** : L'échange All-to-All a une complexité O(p) en nombre de messages
-- **Déséquilibre de charge** : La distribution des données peut créer des buckets de tailles inégales
+## Benchmarks
 
-**Comparaison Bucket Sort vs Top-K** :
-- Le Top-K devrait être plus rapide car il communique moins de données
-- L'accélération du Top-K peut être meilleure pour de petites valeurs de K
-- Pour K proche de N, les performances convergent
+```bash
+make -C MPI benchmark            # mesures puis graphiques, écrase MPI/results/
+make -C MPI+OpenMPI benchmark    # version hybride
+make compare                     # MPI seul / MPI + OpenMP
+make plot                        # graphiques de MPI/results/ à partir des CSV
+```
 
-## Fichiers de Sortie
+Les graphiques demandent Python 3 :
 
-| Fichier | Description |
-|---------|-------------|
-| `results/bucket_sort_results.csv` | Données brutes des benchmarks |
-| `results/bucket_sort_summary.csv` | Statistiques agrégées |
-| `results/topk_results.csv` | Données brutes Top-K |
-| `results/topk_summary.csv` | Statistiques agrégées Top-K |
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+```
 
-## Auteur
+## Structure
 
-Projet Master 1 - Décembre 2025
+```
+Bucket_Sort/
+├── MPI/                    # version 1 : MPI seul
+│   ├── src/                #   bucket_sort_mpi.c, topk_mpi.c
+│   ├── scripts/            #   benchmarks et graphiques
+│   └── results/            #   mesures (CSV) et graphiques (PNG)
+├── MPI+OpenMPI/            # version 2 : MPI + OpenMP
+│   ├── src/                #   bucket_sort_hybrid.c, topk_hybrid.c
+│   └── scripts/            #   benchmarks, graphiques, comparaison des versions
+├── tests/run_tests.sh      # tests de non-régression
+├── Makefile                # compile et teste les deux versions
+└── RAPPORT_PROJET.md       # rapport du projet
+```
 
 ## Licence
 
-Ce projet est fourni à des fins éducatives.
+[MIT](LICENSE)

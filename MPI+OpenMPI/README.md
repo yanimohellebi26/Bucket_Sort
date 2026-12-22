@@ -1,7 +1,7 @@
 # Bucket Sort et Top-K Distribués - Version 2
 ## Implémentation Hybride MPI + OpenMP
 
-Cette version améliore l'implémentation originale en combinant deux modèles de parallélisme:
+Cette version étend l'implémentation originale (`../MPI`) en combinant deux modèles de parallélisme:
 - **MPI** (Message Passing Interface) pour le parallélisme distribué entre processus
 - **OpenMP** pour le parallélisme partagé à l'intérieur de chaque processus
 
@@ -27,7 +27,9 @@ L'approche hybride permet de tirer parti des deux modèles:
                    Communication MPI
 ```
 
-### Avantages de l'Approche Hybride
+### Avantages Attendus de l'Approche Hybride
+
+Ce sont les gains visés en théorie ; voir « Limite connue » plus bas pour ce que cette implémentation atteint.
 
 1. **Réduction de l'overhead MPI**: Moins de processus MPI = moins de communication
 2. **Meilleure localité mémoire**: Les threads OpenMP partagent la mémoire
@@ -37,7 +39,7 @@ L'approche hybride permet de tirer parti des deux modèles:
 ## Structure du Projet
 
 ```
-version2/
+MPI+OpenMPI/
 ├── src/
 │   ├── bucket_sort_hybrid.c    # Bucket Sort hybride MPI+OpenMP
 │   └── topk_hybrid.c           # Top-K hybride MPI+OpenMP
@@ -68,22 +70,22 @@ make CFLAGS="-Wall -O3 -std=c99"
 ### Bucket Sort Hybride
 
 ```bash
-# Syntaxe: mpirun -np <NP> bucket_sort_hybrid <taille> [threads_omp]
+# Syntaxe: mpirun --oversubscribe -np <NP> bucket_sort_hybrid <taille> [threads_omp]
 
 # 4 processus MPI, 2 threads OpenMP chacun
-OMP_NUM_THREADS=2 mpirun -np 4 bin/bucket_sort_hybrid 1000000 2
+mpirun --oversubscribe -np 4 bin/bucket_sort_hybrid 1000000 2
 
 # 2 processus MPI, 4 threads OpenMP chacun
-OMP_NUM_THREADS=4 mpirun -np 2 bin/bucket_sort_hybrid 1000000 4
+mpirun --oversubscribe -np 2 bin/bucket_sort_hybrid 1000000 4
 ```
 
 ### Top-K Hybride
 
 ```bash
-# Syntaxe: mpirun -np <NP> topk_hybrid <taille> <K> [threads_omp]
+# Syntaxe: mpirun --oversubscribe -np <NP> topk_hybrid <taille> <K> [threads_omp]
 
 # 4 processus MPI, 2 threads OpenMP, K=1000
-OMP_NUM_THREADS=2 mpirun -np 4 bin/topk_hybrid 1000000 1000 2
+mpirun --oversubscribe -np 4 bin/topk_hybrid 1000000 1000 2
 ```
 
 ### Tests Rapides
@@ -158,13 +160,13 @@ make plot
 3. **Communication MPI** (MPI_Alltoallv)
    - Échange des buckets entre processus
 
-4. **Tri local** (OpenMP sections parallèles)
+4. **Tri local** (région parallèle OpenMP, au-delà de 10 000 éléments)
    - Division en chunks triés en parallèle
-   - Fusion finale
+   - Assemblage par un second `qsort` séquentiel sur tout le bucket
 
 ### Top-K Hybride
 
-1. **Extraction locale K max** (tri partiel parallélisé)
+1. **Extraction locale K max** (même tri local complet, puis copie des K premiers)
 2. **Réduction arborescente** (MPI binaire)
 3. **Fusion efficace** des Top-K partiels
 
@@ -189,12 +191,7 @@ Le programme mesure séparément:
 - **Temps de calcul** (`comp_time`): Opérations CPU (tri, comptage)
 - **Temps de communication** (`comm_time`): Échanges MPI
 
-```
-=== Résultats ===
-Temps total: 0.123456 secondes
-Temps de calcul: 0.089000 secondes (72.1%)
-Temps de communication: 0.034456 secondes (27.9%)
-```
+Les deux temps sont ceux du processus 0.
 
 ### Sorties CSV pour Analyse
 
@@ -208,21 +205,24 @@ CSV: <mpi_procs>,<omp_threads>,<size>,<total_time>,<comp_time>,<comm_time>
 | Aspect | Version 1 | Version 2 |
 |--------|-----------|-----------|
 | Parallélisme | MPI seul | MPI + OpenMP |
-| Overhead communication | Plus élevé | Réduit |
-| Flexibilité | Limitée | Configurable |
-| Complexité code | Simple | Modérée |
-| Scalabilité | Bonne | Excellente |
+| Fusion du Top-K | `MPI_Gatherv` vers le processus 0 | Réduction arborescente |
+| Réglages | Nombre de processus | Processus × threads |
+
+### Limite connue
+
+À nombre de cœurs égal, ajouter des threads n'accélère pas autant qu'ajouter des processus MPI : après le tri parallèle des chunks, le bucket entier est retrié par un `qsort` séquentiel. `make compare` permet de le constater. Une vraie fusion des chunks triés est la prochaine amélioration à faire.
 
 ## Dépendances
 
-- **OpenMPI** ou MPICH
+- **OpenMPI** (les scripts utilisent `--oversubscribe`, absent de MPICH)
 - **GCC** avec support OpenMP (`-fopenmp`)
 - **Python 3** avec matplotlib, pandas, numpy (pour les graphiques)
 
 ```bash
 # Installation des dépendances
 sudo apt-get install openmpi-bin libopenmpi-dev
-pip install matplotlib pandas numpy
+python3 -m venv ../.venv && . ../.venv/bin/activate
+pip install -r ../requirements.txt
 ```
 
 ## Références

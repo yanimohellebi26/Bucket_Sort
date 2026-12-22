@@ -2,7 +2,7 @@
 # Script de comparaison entre Version 1 (MPI seul) et Version 2 (MPI + OpenMP)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-V1_DIR="$SCRIPT_DIR/../../"
+V1_DIR="$SCRIPT_DIR/../../MPI"
 V2_DIR="$SCRIPT_DIR/../"
 RESULTS_DIR="$SCRIPT_DIR/../results"
 
@@ -18,9 +18,9 @@ echo "  Comparaison Version 1 vs Version 2       "
 echo "============================================"
 echo ""
 
-# Vérifier que les deux versions existent (V1 exécutables à la racine)
+# Vérifier que les deux versions existent (V1 dans MPI/)
 if [ ! -f "$V1_DIR/bucket_sort_mpi" ]; then
-    echo "ERREUR: Version 1 non compilée. Compilez d'abord dans $V1_DIR"
+    echo "ERREUR: Version 1 non compilée. Compilez d'abord avec: make -C $V1_DIR"
     exit 1
 fi
 
@@ -37,8 +37,6 @@ echo "size,version,config,time,speedup_vs_seq" > "$COMPARE_FILE"
 for SIZE in "${SIZES[@]}"; do
     echo "=== Taille: $SIZE ==="
     echo ""
-    
-    declare -A TIMES
     
     # Version 1 - Séquentiel (référence)
     echo "--- Version 1: 1 processus MPI (référence) ---"

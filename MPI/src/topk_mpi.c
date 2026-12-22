@@ -3,7 +3,7 @@
  * Ce programme extrait les K plus grandes valeurs d'un tableau
  * en utilisant une variante optimisée du Bucket Sort distribué.
  * Optimisations par rapport au Bucket Sort classique:
- * 1. Seuls les buckets contenant potentiellement les top-K sont triés
+ * 1. Pas d'échange All-to-All: chaque processus garde ses K plus grandes valeurs
  * 2. Tri décroissant pour accéder rapidement aux plus grandes valeurs
  * 3. Communication réduite: seuls les éléments nécessaires sont transmis
  */
@@ -72,15 +72,16 @@ void print_array(int *arr, int size, const char *name) {
  * Fonction principale du Top-K distribué
  * 
  * Stratégie:
- * - Utiliser le Bucket Sort pour partitionner les données
- * - Commencer par les buckets des plus grandes valeurs
- * - S'arrêter dès qu'on a collecté K éléments
+ * - Répartir les données entre les processus
+ * - Trier chaque part en ordre décroissant et en garder les K premiers
+ * - Rassembler ces candidats sur le processus 0, les trier, garder K éléments
  */
 int main(int argc, char *argv[]) {
     int rank, num_procs;
     int *data = NULL;
     int *topk_result = NULL;
     int total_size, k;
+    int exit_code = 0;
     double start_time, end_time, total_time;
     
     // Initialisation MPI
@@ -148,7 +149,7 @@ int main(int argc, char *argv[]) {
     // ÉTAPE 2: Trouver les K plus grands localement
 
     // Chaque processus trouve ses K plus grands éléments locaux
-    // Utilisation d'un tri partiel ou complet selon k vs local_size
+    // (tri local complet, puis copie des premiers éléments)
     
     int local_k = (k < local_size) ? k : local_size;
     
@@ -161,8 +162,8 @@ int main(int argc, char *argv[]) {
 
     // ÉTAPE 3: Collecte et fusion des top-K locaux
 
-    // Méthode: Réduction arborescente pour fusionner les top-K
-    // Cela réduit la communication comparé à un Gather direct
+    // Méthode: Gatherv direct des candidats vers le processus 0
+    // (la réduction arborescente est dans MPI+OpenMPI/src/topk_hybrid.c)
     
     int *recv_buffer = NULL;
     int current_k = local_k;
@@ -230,6 +231,8 @@ int main(int argc, char *argv[]) {
             }
         }
         
+        exit_code = (sorted && correct) ? 0 : 1;
+
         printf("\n=== Résultats ===\n");
         print_array(topk_result, k, "Top-K");
         printf("Tri décroissant correct: %s\n", sorted ? "OUI" : "NON");
@@ -258,5 +261,5 @@ int main(int argc, char *argv[]) {
     }
     
     MPI_Finalize();
-    return 0;
+    return exit_code;
 }
