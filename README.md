@@ -64,6 +64,32 @@ Chaque processus trie sa part en ordre décroissant et n'envoie que ses K premi�
 
 [`MPI+OpenMPI/`](MPI+OpenMPI/README.md) ajoute des threads OpenMP dans chaque processus et fusionne le Top-K par réduction arborescente. Les threads y apportent moins que des processus MPI supplémentaires, car le bucket est retrié en entier après le tri parallèle. `make compare` mesure l'écart.
 
+## Résultats
+
+Temps moyens sur 5 exécutions pour 10 millions d'entiers, sur une seule machine ([`MPI/results/`](MPI/results/)) :
+
+| Processus | Bucket Sort (s) | Accélération | Top-K, K = 1000 (s) | Accélération |
+|---:|---:|---:|---:|---:|
+| 1 | 1,019 | 1,00 | 0,926 | 1,00 |
+| 2 | 0,510 | 2,00 | 0,463 | 2,00 |
+| 4 | 0,284 | 3,59 | 0,243 | 3,80 |
+| 8 | 0,163 | 6,26 | 0,132 | 7,00 |
+| 16 | 0,132 | 7,73 | 0,094 | 9,84 |
+
+![Temps d'exécution et accélération du Bucket Sort pour 100 000, 1 million et 10 millions d'entiers](MPI/results/bucket_sort_performance.png)
+
+L'accélération reste proche de l'idéal jusqu'à 4 processus, puis s'en écarte. À 16 processus, le tri de 100 000 entiers est plus lent qu'à 8.
+
+![Temps d'exécution et accélération du Top-K pour K = 100, 1000 et 10 000](MPI/results/topk_performance.png)
+
+La valeur de K change peu le temps, puisque chaque processus trie toute sa part quel que soit K.
+
+![Comparaison du Bucket Sort et du Top-K sur 10 millions d'entiers](MPI/results/comparison.png)
+
+Le Top-K gagne 9 % sur le tri complet avec 1 processus et 29 % avec 16.
+
+Le modèle de la machine n'a pas été noté lors des mesures : les temps absolus varieront chez vous.
+
 ## Benchmarks
 
 ```bash
