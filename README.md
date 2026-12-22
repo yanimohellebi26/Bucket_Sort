@@ -48,6 +48,28 @@ mpirun --oversubscribe -np 2 MPI+OpenMPI/bin/bucket_sort_hybrid 1000000 4
 
 ### Bucket Sort
 
+Exemple avec 3 processus et des valeurs entre 0 et 99 :
+
+```mermaid
+flowchart TB
+    D["Processus 0 : 45 12 89 3 67 23"]
+    D -->|MPI_Scatterv| A0["P0 : 45 12"]
+    D -->|MPI_Scatterv| A1["P1 : 89 3"]
+    D -->|MPI_Scatterv| A2["P2 : 67 23"]
+    A0 --> X{{"MPI_Alltoallv : chaque valeur part vers le processus de son intervalle"}}
+    A1 --> X
+    A2 --> X
+    X --> B0["P0, valeurs 0 à 33 : 12 3 23"]
+    X --> B1["P1, valeurs 34 à 66 : 45"]
+    X --> B2["P2, valeurs 67 à 99 : 89 67"]
+    B0 -->|qsort| C0["3 12 23"]
+    B1 -->|qsort| C1["45"]
+    B2 -->|qsort| C2["67 89"]
+    C0 -->|MPI_Gatherv| R["Processus 0 : 3 12 23 45 67 89"]
+    C1 -->|MPI_Gatherv| R
+    C2 -->|MPI_Gatherv| R
+```
+
 1. Le processus 0 génère les données et les répartit à parts égales (`MPI_Scatterv`).
 2. Chaque processus classe sa part en P buckets, un par intervalle de valeurs.
 3. Les processus échangent leurs buckets (`MPI_Alltoallv`) : le processus i reçoit toutes les valeurs de l'intervalle i.
@@ -121,3 +143,7 @@ Bucket_Sort/
 ├── Makefile                # compile et teste les deux versions
 └── RAPPORT_PROJET.md       # rapport du projet
 ```
+
+## Licence
+
+[MIT](LICENSE)
