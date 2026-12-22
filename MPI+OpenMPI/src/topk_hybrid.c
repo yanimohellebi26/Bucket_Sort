@@ -151,6 +151,7 @@ int main(int argc, char *argv[]) {
     int rank, num_procs;
     int *data = NULL;
     int total_size, k;
+    int exit_code = 0;
     int num_threads = DEFAULT_NUM_THREADS;
     double start_time, end_time, total_time;
     double comm_time = 0, comp_time = 0;
@@ -237,7 +238,6 @@ int main(int argc, char *argv[]) {
     // ============================================
     double comp_start = MPI_Wtime();
     
-    int local_k = (k < local_size) ? k : local_size;
     int *local_topk = (int*)malloc(k * sizeof(int));
     
     extract_local_topk(local_data, local_size, local_topk, k);
@@ -305,7 +305,13 @@ int main(int argc, char *argv[]) {
             }
         }
         
+        // Comparaison au tri séquentiel des données d'origine (hors chronométrage)
+        qsort(data, total_size, sizeof(int), compare_int_desc);
+        int correct = (memcmp(local_topk, data, k * sizeof(int)) == 0);
+        exit_code = (sorted && correct) ? 0 : 1;
+
         printf("Ordre correct (décroissant): %s\n", sorted ? "OUI" : "NON");
+        printf("Valeurs correctes: %s\n", correct ? "OUI" : "NON");
         printf("Valeur maximale: %d\n", local_topk[0]);
         printf("Valeur minimale du Top-K: %d\n", local_topk[k-1]);
         
@@ -340,5 +346,5 @@ int main(int argc, char *argv[]) {
     }
     
     MPI_Finalize();
-    return 0;
+    return exit_code;
 }

@@ -65,6 +65,7 @@ int main(int argc, char *argv[]) {
     int *recv_bucket = NULL;
     int *sorted_data = NULL;
     int total_size;
+    int exit_code = 0;
     double start_time, end_time, total_time;
     
     // Initialisation MPI
@@ -231,9 +232,16 @@ int main(int argc, char *argv[]) {
         // Vérification du tri
         int sorted = is_sorted(sorted_data, total_size);
         // print_array(sorted_data, total_size, "Données triées");
-        
+
+        // Un tableau ordonné peut avoir perdu des éléments: on compare aussi
+        // au tri séquentiel des données d'origine (hors chronométrage)
+        qsort(data, total_size, sizeof(int), compare_int);
+        int correct = (memcmp(sorted_data, data, total_size * sizeof(int)) == 0);
+        exit_code = (sorted && correct) ? 0 : 1;
+
         printf("\n=== Résultats ===\n");
         printf("Tri correct: %s\n", sorted ? "OUI" : "NON");
+        printf("Valeurs correctes: %s\n", correct ? "OUI" : "NON");
         printf("Temps d'exécution: %.6f secondes\n", total_time);
         printf("Éléments triés par seconde: %.2f millions\n", 
                (total_size / total_time) / 1000000.0);
@@ -268,5 +276,5 @@ int main(int argc, char *argv[]) {
     }
     
     MPI_Finalize();
-    return 0;
+    return exit_code;
 }
