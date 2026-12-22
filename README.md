@@ -1,5 +1,7 @@
 # Bucket Sort distribué avec MPI
 
+[![CI](https://github.com/yanimohellebi26/Bucket_Sort/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yanimohellebi26/Bucket_Sort/actions/workflows/ci.yml)
+
 Tri distribué et extraction des K plus grandes valeurs (Top-K) en C avec MPI, plus une variante hybride MPI + OpenMP. Chaque programme compare son résultat au tri séquentiel des mêmes données, et des scripts mesurent les temps selon le nombre de processus.
 
 Projet de Master 1, décembre 2025.

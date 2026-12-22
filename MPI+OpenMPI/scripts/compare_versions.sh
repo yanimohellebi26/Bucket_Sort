@@ -38,8 +38,6 @@ for SIZE in "${SIZES[@]}"; do
     echo "=== Taille: $SIZE ==="
     echo ""
     
-    declare -A TIMES
-    
     # Version 1 - Séquentiel (référence)
     echo "--- Version 1: 1 processus MPI (référence) ---"
     V1_SEQ_TIMES=()
