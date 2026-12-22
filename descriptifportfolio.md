@@ -16,8 +16,8 @@ Master 1 parallel programming project demonstrating MPI communication patterns, 
 - **Build**: Makefile, Bash scripts
 
 ## Key Features
-- Distributed Bucket Sort with MPI (broadcast, scatter, gather)
-- Top-K extraction variant with early termination optimization
+- Distributed Bucket Sort with MPI (scatter, all-to-all, gather)
+- Top-K extraction variant that only sends K candidates per process
 - Hybrid MPI+OpenMP version for multi-level parallelism
 - Comprehensive benchmarking with CSV result export
 - Python-generated speedup curve visualizations

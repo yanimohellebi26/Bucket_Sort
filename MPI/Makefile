@@ -6,6 +6,9 @@
 # Compilateur MPI
 MPICC = mpicc
 
+# Lanceur (--oversubscribe : autorise plus de processus que de cœurs, option OpenMPI)
+MPIRUN = mpirun --oversubscribe
+
 # Flags de compilation
 CFLAGS = -Wall -O3 -std=c99
 DEBUG_FLAGS = -Wall -g -O0 -std=c99 -DDEBUG
@@ -25,7 +28,7 @@ BUCKET_SORT_SRC = $(SRC_DIR)/bucket_sort_mpi.c
 TOPK_SRC = $(SRC_DIR)/topk_mpi.c
 
 # Cibles par défaut
-.PHONY: all clean debug run-bucket run-topk benchmark help
+.PHONY: all clean distclean debug run-bucket run-topk test benchmark benchmark-bucket benchmark-topk plot help
 
 all: $(BUCKET_SORT) $(TOPK)
 	@echo "Compilation terminée!"
@@ -62,12 +65,12 @@ $(RESULTS_DIR):
 # Exécution du Bucket Sort
 run-bucket: $(BUCKET_SORT)
 	@echo "=== Exécution du Bucket Sort ==="
-	mpirun -np 4 ./$(BUCKET_SORT) 1000000
+	$(MPIRUN) -np 4 ./$(BUCKET_SORT) 1000000
 
 # Exécution du Top-K
 run-topk: $(TOPK)
 	@echo "=== Exécution du Top-K ==="
-	mpirun -np 4 ./$(TOPK) 1000000 100
+	$(MPIRUN) -np 4 ./$(TOPK) 1000000 100
 
 # Test rapide avec différents nombres de processus
 test: $(BUCKET_SORT) $(TOPK)
@@ -76,13 +79,13 @@ test: $(BUCKET_SORT) $(TOPK)
 	@echo "--- Bucket Sort ---"
 	@for np in 1 2 4; do \
 		echo "Processus: $$np"; \
-		mpirun -np $$np ./$(BUCKET_SORT) 100000; \
+		$(MPIRUN) -np $$np ./$(BUCKET_SORT) 100000; \
 		echo ""; \
 	done
 	@echo "--- Top-K ---"
 	@for np in 1 2 4; do \
 		echo "Processus: $$np"; \
-		mpirun -np $$np ./$(TOPK) 100000 50; \
+		$(MPIRUN) -np $$np ./$(TOPK) 100000 50; \
 		echo ""; \
 	done
 
