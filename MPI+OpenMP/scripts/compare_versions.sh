@@ -13,6 +13,9 @@ COMPARE_FILE="$RESULTS_DIR/version_comparison.csv"
 SIZES=(100000 1000000 10000000)
 RUNS=3
 
+# Toutes les mesures utilisent --bind-to none : jusqu'à 2 processus, OpenMPI
+# attache sinon chacun à un seul cœur, que ses threads OpenMP se partagent
+
 echo "============================================"
 echo "  Comparaison Version 1 vs Version 2       "
 echo "============================================"
@@ -42,7 +45,7 @@ for SIZE in "${SIZES[@]}"; do
     echo "--- Version 1: 1 processus MPI (référence) ---"
     V1_SEQ_TIMES=()
     for RUN in $(seq 1 $RUNS); do
-        OUTPUT=$(mpirun -np 1 "$V1_DIR/bucket_sort_mpi" $SIZE 2>&1)
+        OUTPUT=$(mpirun -np 1 --bind-to none "$V1_DIR/bucket_sort_mpi" $SIZE 2>&1)
         TIME=$(echo "$OUTPUT" | grep "Temps d'exécution:" | awk '{print $3}')
         if [ -n "$TIME" ]; then
             V1_SEQ_TIMES+=("$TIME")
@@ -64,7 +67,7 @@ for SIZE in "${SIZES[@]}"; do
     echo "--- Version 1: 4 processus MPI ---"
     V1_4P_TIMES=()
     for RUN in $(seq 1 $RUNS); do
-        OUTPUT=$(mpirun -np 4 --oversubscribe "$V1_DIR/bucket_sort_mpi" $SIZE 2>&1)
+        OUTPUT=$(mpirun -np 4 --oversubscribe --bind-to none "$V1_DIR/bucket_sort_mpi" $SIZE 2>&1)
         TIME=$(echo "$OUTPUT" | grep "Temps d'exécution:" | awk '{print $3}')
         if [ -n "$TIME" ]; then
             V1_4P_TIMES+=("$TIME")
@@ -87,7 +90,7 @@ for SIZE in "${SIZES[@]}"; do
     echo "--- Version 2: 1 processus MPI x 4 threads OpenMP ---"
     V2_OMP_TIMES=()
     for RUN in $(seq 1 $RUNS); do
-        OUTPUT=$(OMP_NUM_THREADS=4 mpirun -np 1 "$V2_DIR/bin/bucket_sort_hybrid" $SIZE 4 2>&1)
+        OUTPUT=$(OMP_NUM_THREADS=4 mpirun -np 1 --bind-to none "$V2_DIR/bin/bucket_sort_hybrid" $SIZE 4 2>&1)
         CSV=$(echo "$OUTPUT" | grep "^CSV:" | sed 's/CSV: //')
         TIME=$(echo "$CSV" | cut -d',' -f4)
         if [ -n "$TIME" ]; then
@@ -111,7 +114,7 @@ for SIZE in "${SIZES[@]}"; do
     echo "--- Version 2: 2 processus MPI x 2 threads OpenMP ---"
     V2_22_TIMES=()
     for RUN in $(seq 1 $RUNS); do
-        OUTPUT=$(OMP_NUM_THREADS=2 mpirun -np 2 --oversubscribe "$V2_DIR/bin/bucket_sort_hybrid" $SIZE 2 2>&1)
+        OUTPUT=$(OMP_NUM_THREADS=2 mpirun -np 2 --oversubscribe --bind-to none "$V2_DIR/bin/bucket_sort_hybrid" $SIZE 2 2>&1)
         CSV=$(echo "$OUTPUT" | grep "^CSV:" | sed 's/CSV: //')
         TIME=$(echo "$CSV" | cut -d',' -f4)
         if [ -n "$TIME" ]; then
@@ -135,7 +138,7 @@ for SIZE in "${SIZES[@]}"; do
     echo "--- Version 2: 4 processus MPI x 1 thread OpenMP ---"
     V2_41_TIMES=()
     for RUN in $(seq 1 $RUNS); do
-        OUTPUT=$(OMP_NUM_THREADS=1 mpirun -np 4 --oversubscribe "$V2_DIR/bin/bucket_sort_hybrid" $SIZE 1 2>&1)
+        OUTPUT=$(OMP_NUM_THREADS=1 mpirun -np 4 --oversubscribe --bind-to none "$V2_DIR/bin/bucket_sort_hybrid" $SIZE 1 2>&1)
         CSV=$(echo "$OUTPUT" | grep "^CSV:" | sed 's/CSV: //')
         TIME=$(echo "$CSV" | cut -d',' -f4)
         if [ -n "$TIME" ]; then

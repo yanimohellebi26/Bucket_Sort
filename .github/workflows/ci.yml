@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Scripts shell (ShellCheck est préinstallé)
-        run: shellcheck --severity=warning tests/*.sh MPI/scripts/*.sh MPI+OpenMPI/scripts/*.sh
+        run: shellcheck --severity=warning tests/*.sh MPI/scripts/*.sh MPI+OpenMP/scripts/*.sh
 
   test:
     runs-on: ubuntu-latest
@@ -33,16 +33,20 @@ jobs:
       - name: Compiler et tester
         run: |
           make
-          make -j2 test
+          make -j3 test
       - name: Exemples du README
         run: |
           mpirun --oversubscribe -np 4 MPI/bucket_sort_mpi 1000000
           mpirun --oversubscribe -np 4 MPI/topk_mpi 1000000 100
-          mpirun --oversubscribe -np 2 MPI+OpenMPI/bin/bucket_sort_hybrid 1000000 4
+          mpirun --oversubscribe --bind-to none -np 2 MPI+OpenMP/bin/bucket_sort_hybrid 1000000 4
       - name: Compiler avec les avertissements traités comme des erreurs
         run: |
           make -B -C MPI CFLAGS="-Wall -Wextra -Werror -O3 -std=c99"
-          make -B -C MPI+OpenMPI CFLAGS="-Wall -Wextra -Werror -O3 -std=c99 -fopenmp"
+          make -B -C MPI+OpenMP all sort-test CFLAGS="-Wall -Wextra -Werror -O3 -std=c99 -fopenmp"
+      - name: Script de mesure avant / après la fusion (essai court)
+        run: |
+          git fetch --unshallow
+          RUNS=1 SIZES=100003 CONFIGS="1x3 2x2" make benchmark-fusion
 
   plot:
     runs-on: ubuntu-latest

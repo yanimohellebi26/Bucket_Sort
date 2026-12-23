@@ -5,7 +5,7 @@
  * - MPI pour le parallélisme lourd (distribution entre processus)
  * - OpenMP pour le parallélisme léger (threads au sein de chaque processus)
  * 
- * Optimisation: Utilise un tri partiel pour extraire seulement les K plus grandes valeurs
+ * Chaque processus trie sa part et n'envoie que ses K plus grandes valeurs
  * 
  * Auteur: Projet Master 1
  * Date: Décembre 2025
@@ -20,6 +20,8 @@
 #ifdef _OPENMP
 #include <omp.h>
 #endif
+
+#include "parallel_sort.h"
 
 // Configuration par défaut
 #define DEFAULT_SIZE 1000000
@@ -56,50 +58,20 @@ void generate_random_array(int *arr, int size, int max_value, unsigned int seed)
 }
 
 /**
- * Tri parallèle avec OpenMP
- */
-void parallel_sort_desc(int *arr, int size) {
-    #ifdef _OPENMP
-    if (size > 10000) {
-        int num_threads = omp_get_max_threads();
-        int chunk_size = size / num_threads;
-        
-        #pragma omp parallel
-        {
-            int tid = omp_get_thread_num();
-            int start = tid * chunk_size;
-            int end = (tid == num_threads - 1) ? size : start + chunk_size;
-            
-            qsort(arr + start, end - start, sizeof(int), compare_int_desc);
-        }
-        
-        // Fusion finale
-        qsort(arr, size, sizeof(int), compare_int_desc);
-    } else {
-        qsort(arr, size, sizeof(int), compare_int_desc);
-    }
-    #else
-    qsort(arr, size, sizeof(int), compare_int_desc);
-    #endif
-}
-
-/**
- * Extraction parallèle des K plus grandes valeurs locales
- * Utilise un heap ou tri partiel pour optimiser
+ * Extraction des K plus grandes valeurs locales, en ordre décroissant :
+ * tri parallèle complet, puis lecture à partir de la fin
  */
 void extract_local_topk(int *local_data, int local_size, int *local_topk, int k) {
-    // Tri partiel: on ne trie que ce qui est nécessaire pour obtenir les K premiers
-    // Pour simplifier, on utilise qsort complet puis copie des K premiers
-    // Une optimisation serait d'utiliser un heap ou quickselect
-    
     int *temp = (int*)malloc(local_size * sizeof(int));
     memcpy(temp, local_data, local_size * sizeof(int));
-    
-    parallel_sort_desc(temp, local_size);
-    
+
+    parallel_sort(temp, local_size);
+
     int copy_size = (k < local_size) ? k : local_size;
-    memcpy(local_topk, temp, copy_size * sizeof(int));
-    
+    for (int i = 0; i < copy_size; i++) {
+        local_topk[i] = temp[local_size - 1 - i];
+    }
+
     // Si local_size < k, remplir avec des valeurs minimales
     for (int i = copy_size; i < k; i++) {
         local_topk[i] = -1;

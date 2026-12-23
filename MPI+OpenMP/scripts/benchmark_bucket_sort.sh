@@ -51,7 +51,9 @@ for SIZE in "${SIZES[@]}"; do
             
             for RUN in $(seq 1 $RUNS); do
                 # Exécution avec configuration hybride
-                OUTPUT=$(OMP_NUM_THREADS=$THREADS mpirun -np $NP --oversubscribe "$EXECUTABLE" $SIZE $THREADS 2>&1)
+                # (--bind-to none : sinon, jusqu'à 2 processus, OpenMPI attache
+                # chacun à un seul cœur et ses threads se le partagent)
+                OUTPUT=$(OMP_NUM_THREADS=$THREADS mpirun -np $NP --oversubscribe --bind-to none "$EXECUTABLE" $SIZE $THREADS 2>&1)
                 
                 # Extraction du temps depuis la sortie CSV
                 CSV_LINE=$(echo "$OUTPUT" | grep "^CSV:" | sed 's/CSV: //')
