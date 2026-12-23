@@ -7,7 +7,7 @@
 **Date :** Décembre 2025  
 **Auteur :** Yani Mohellebi
 
-> **Note de relecture (décembre 2026).** Le rapport est conservé tel que rendu. Plusieurs temps des sections 8 et 9 diffèrent des CSV versionnés dans `MPI/results/` : pour des chiffres vérifiables, se fier aux CSV et au README. Les sections 8.5, 8.6 et 9.5 n'ont pas de données brutes dans le dépôt. L'efficacité du tri à 16 processus est de 48 % (section 8.2), et non 77 % (section 10.5). La réduction arborescente du Top-K n'existe que dans la version 2 ; la version 1 utilise `MPI_Gatherv`.
+> **Note de relecture (décembre 2026).** Le rapport est conservé tel que rendu. Plusieurs temps des sections 8 et 9 diffèrent des CSV versionnés dans `MPI/results/` : pour des chiffres vérifiables, se fier aux CSV et au README. Les sections 8.5, 8.6 et 9.5 n'ont pas de données brutes dans le dépôt. L'efficacité du tri à 16 processus est de 48 % (section 8.2), et non 77 % (section 10.5). La réduction arborescente du Top-K n'existe que dans la version 2 ; la version 1 utilise `MPI_Gatherv`. Le second `qsort` de la section 6.3.4 a été remplacé depuis par une fusion parallèle (`MPI+OpenMP/src/parallel_sort.c`), et le dossier `MPI+OpenMPI` s'appelle maintenant `MPI+OpenMP`.
 
 ---
 
@@ -358,7 +358,7 @@ Bucket_Sort/
 │   ├── results/                # Résultats CSV
 │   └── Makefile
 │
-├── MPI+OpenMPI/                # Version 2 - Hybride
+├── MPI+OpenMP/                 # Version 2 - Hybride
 │   ├── src/
 │   │   ├── bucket_sort_hybrid.c
 │   │   └── topk_hybrid.c
@@ -1776,7 +1776,7 @@ make clean
 make all
 
 # Version 2 - Hybride MPI + OpenMP
-cd MPI+OpenMPI
+cd MPI+OpenMP
 make clean
 make all
 ```

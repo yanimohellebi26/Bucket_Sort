@@ -163,7 +163,7 @@ int main(int argc, char *argv[]) {
     // ÉTAPE 3: Collecte et fusion des top-K locaux
 
     // Méthode: Gatherv direct des candidats vers le processus 0
-    // (la réduction arborescente est dans MPI+OpenMPI/src/topk_hybrid.c)
+    // (la réduction arborescente est dans MPI+OpenMP/src/topk_hybrid.c)
     
     int *recv_buffer = NULL;
     int current_k = local_k;

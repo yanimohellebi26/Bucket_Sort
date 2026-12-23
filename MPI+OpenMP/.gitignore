@@ -3,8 +3,9 @@ bin/
 *.o
 *.out
 
-# Résultats
-results/
+# Résultats, sauf la mesure avant / après la fusion parallèle
+results/*
+!results/fusion_*
 
 # Cache Python
 __pycache__/

@@ -29,7 +29,7 @@ L'approche hybride permet de tirer parti des deux modèles:
 
 ### Avantages Attendus de l'Approche Hybride
 
-Ce sont les gains visés en théorie ; voir « Limite connue » plus bas pour ce que cette implémentation atteint.
+Ce sont les gains visés en théorie ; `make compare` et `make benchmark-fusion` mesurent ce que cette implémentation atteint.
 
 1. **Réduction de l'overhead MPI**: Moins de processus MPI = moins de communication
 2. **Meilleure localité mémoire**: Les threads OpenMP partagent la mémoire
@@ -39,12 +39,14 @@ Ce sont les gains visés en théorie ; voir « Limite connue » plus bas pour ce
 ## Structure du Projet
 
 ```
-MPI+OpenMPI/
+MPI+OpenMP/
 ├── src/
 │   ├── bucket_sort_hybrid.c    # Bucket Sort hybride MPI+OpenMP
-│   └── topk_hybrid.c           # Top-K hybride MPI+OpenMP
+│   ├── topk_hybrid.c           # Top-K hybride MPI+OpenMP
+│   └── parallel_sort.c         # Tri local : sections triées puis fusionnées
 ├── scripts/
 │   ├── benchmark_bucket_sort.sh  # Benchmark avec configurations hybrides
+│   ├── benchmark_fusion.sh       # Avant / après la fusion parallèle
 │   ├── benchmark_topk.sh         # Benchmark Top-K
 │   ├── compare_versions.sh       # Comparaison V1 vs V2
 │   ├── run_all_benchmarks.sh     # Script principal
@@ -70,22 +72,24 @@ make CFLAGS="-Wall -O3 -std=c99"
 ### Bucket Sort Hybride
 
 ```bash
-# Syntaxe: mpirun --oversubscribe -np <NP> bucket_sort_hybrid <taille> [threads_omp]
+# Syntaxe: mpirun --oversubscribe --bind-to none -np <NP> bucket_sort_hybrid <taille> [threads_omp]
 
 # 4 processus MPI, 2 threads OpenMP chacun
-mpirun --oversubscribe -np 4 bin/bucket_sort_hybrid 1000000 2
+mpirun --oversubscribe --bind-to none -np 4 bin/bucket_sort_hybrid 1000000 2
 
 # 2 processus MPI, 4 threads OpenMP chacun
-mpirun --oversubscribe -np 2 bin/bucket_sort_hybrid 1000000 4
+mpirun --oversubscribe --bind-to none -np 2 bin/bucket_sort_hybrid 1000000 4
 ```
+
+Sans `--bind-to none`, OpenMPI attache chaque processus à un seul cœur quand il y en a 1 ou 2. Ses threads se partagent alors ce cœur et le gain est en grande partie perdu.
 
 ### Top-K Hybride
 
 ```bash
-# Syntaxe: mpirun --oversubscribe -np <NP> topk_hybrid <taille> <K> [threads_omp]
+# Syntaxe: mpirun --oversubscribe --bind-to none -np <NP> topk_hybrid <taille> <K> [threads_omp]
 
 # 4 processus MPI, 2 threads OpenMP, K=1000
-mpirun --oversubscribe -np 4 bin/topk_hybrid 1000000 1000 2
+mpirun --oversubscribe --bind-to none -np 4 bin/topk_hybrid 1000000 1000 2
 ```
 
 ### Tests Rapides
@@ -112,6 +116,10 @@ make benchmark
 
 # Comparer avec la Version 1
 make compare
+
+# Comparer le tri local avant et après la fusion parallèle
+# (réglages : RUNS=2 SIZES="1000000" CONFIGS="1x4 2x2")
+make benchmark-fusion
 
 # Générer les graphiques
 make plot
@@ -161,8 +169,9 @@ make plot
    - Échange des buckets entre processus
 
 4. **Tri local** (région parallèle OpenMP, au-delà de 10 000 éléments)
-   - Division en chunks triés en parallèle
-   - Assemblage par un second `qsort` séquentiel sur tout le bucket
+   - Chaque thread trie une section du bucket avec `qsort`
+   - Les sections sont fusionnées deux à deux vers un tampon, jusqu'à n'en former qu'une
+   - À chaque tour, la sortie est coupée en parts égales, une par thread ; une recherche dichotomique trouve où chaque part commence dans les deux sections
 
 ### Top-K Hybride
 
@@ -208,9 +217,10 @@ CSV: <mpi_procs>,<omp_threads>,<size>,<total_time>,<comp_time>,<comm_time>
 | Fusion du Top-K | `MPI_Gatherv` vers le processus 0 | Réduction arborescente |
 | Réglages | Nombre de processus | Processus × threads |
 
-### Limite connue
+### Limites connues
 
-À nombre de cœurs égal, ajouter des threads n'accélère pas autant qu'ajouter des processus MPI : après le tri parallèle des chunks, le bucket entier est retrié par un `qsort` séquentiel. `make compare` permet de le constater. Une vraie fusion des chunks triés est la prochaine amélioration à faire.
+- Le classement des valeurs dans les buckets avant l'échange MPI reste séquentiel dans chaque processus.
+- La fusion demande un tampon de la taille du bucket.
 
 ## Dépendances
 

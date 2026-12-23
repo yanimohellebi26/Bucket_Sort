@@ -61,7 +61,7 @@ for SIZE in "${SIZES[@]}"; do
                 TIMES=()
                 
                 for RUN in $(seq 1 $RUNS); do
-                    OUTPUT=$(OMP_NUM_THREADS=$THREADS mpirun -np $NP --oversubscribe "$EXECUTABLE" $SIZE $K $THREADS 2>&1)
+                    OUTPUT=$(OMP_NUM_THREADS=$THREADS mpirun -np $NP --oversubscribe --bind-to none "$EXECUTABLE" $SIZE $K $THREADS 2>&1)
                     
                     CSV_LINE=$(echo "$OUTPUT" | grep "^CSV:" | sed 's/CSV: //')
                     

@@ -23,7 +23,7 @@ Puis :
 git clone https://github.com/yanimohellebi26/Bucket_Sort.git
 cd Bucket_Sort
 make            # compile les deux versions
-make -j2 test   # 60 cas de test
+make -j3 test   # 91 cas de test, en trois groupes parallèles
 ```
 
 Trier 1 million d'entiers avec 4 processus :
@@ -41,10 +41,10 @@ mpirun --oversubscribe -np 4 MPI/topk_mpi 1000000 100
 Version hybride, 2 processus de 4 threads :
 
 ```bash
-mpirun --oversubscribe -np 2 MPI+OpenMPI/bin/bucket_sort_hybrid 1000000 4
+mpirun --oversubscribe --bind-to none -np 2 MPI+OpenMP/bin/bucket_sort_hybrid 1000000 4
 ```
 
-`--oversubscribe` autorise OpenMPI à lancer plus de processus que la machine n'a de cœurs. MPICH ne connaît pas cette option.
+`--oversubscribe` autorise OpenMPI à lancer plus de processus que la machine n'a de cœurs. MPICH ne connaît pas cette option. `--bind-to none` laisse les threads se répartir sur plusieurs cœurs : avec 1 ou 2 processus, OpenMPI attache sinon chacun à un seul cœur.
 
 ## Algorithmes
 
@@ -86,7 +86,11 @@ Chaque processus trie sa part en ordre décroissant et n'envoie que ses K premi�
 
 ### Variante hybride
 
-[`MPI+OpenMPI/`](MPI+OpenMPI/README.md) ajoute des threads OpenMP dans chaque processus et fusionne le Top-K par réduction arborescente. Les threads y apportent moins que des processus MPI supplémentaires, car le bucket est retrié en entier après le tri parallèle. `make compare` mesure l'écart.
+[`MPI+OpenMP/`](MPI+OpenMP/README.md) ajoute des threads OpenMP dans chaque processus et fusionne le Top-K par réduction arborescente.
+
+Pour trier un bucket, chaque thread trie une section avec `qsort`, puis les sections sont fusionnées deux à deux ([`parallel_sort.c`](MPI+OpenMP/src/parallel_sort.c)). À chaque tour, tous les threads écrivent la même quantité de données : une recherche dichotomique donne à chacun l'endroit où commencer dans les deux sections à fusionner. Le dernier tour, qui n'a plus qu'une paire, reste donc parallèle. La fusion demande un tampon de la taille du bucket.
+
+`make benchmark-fusion` compare ce tri à la version précédente, qui retriait tout le bucket avec `qsort`.
 
 ## Résultats
 
@@ -118,8 +122,9 @@ Le modèle de la machine n'a pas été noté lors des mesures : les temps absolu
 
 ```bash
 make -C MPI benchmark            # mesures puis graphiques, écrase MPI/results/
-make -C MPI+OpenMPI benchmark    # version hybride
+make -C MPI+OpenMP benchmark     # version hybride
 make compare                     # MPI seul / MPI + OpenMP
+make benchmark-fusion            # version hybride avant / après la fusion parallèle
 make plot                        # graphiques de MPI/results/ à partir des CSV
 ```
 
@@ -138,10 +143,10 @@ Bucket_Sort/
 │   ├── src/                #   bucket_sort_mpi.c, topk_mpi.c
 │   ├── scripts/            #   benchmarks et graphiques
 │   └── results/            #   mesures (CSV) et graphiques (PNG)
-├── MPI+OpenMPI/            # version 2 : MPI + OpenMP
-│   ├── src/                #   bucket_sort_hybrid.c, topk_hybrid.c
+├── MPI+OpenMP/             # version 2 : MPI + OpenMP
+│   ├── src/                #   bucket_sort_hybrid.c, topk_hybrid.c, parallel_sort.c
 │   └── scripts/            #   benchmarks, graphiques, comparaison des versions
-├── tests/run_tests.sh      # tests de non-régression
+├── tests/                  # tests de non-régression
 ├── Makefile                # compile et teste les deux versions
 └── RAPPORT_PROJET.md       # rapport du projet
 ```

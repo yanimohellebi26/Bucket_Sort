@@ -23,17 +23,12 @@
 #include <omp.h>
 #endif
 
+#include "parallel_sort.h"
+
 // Configuration par défaut
 #define DEFAULT_SIZE 1000000
 #define MAX_VALUE 1000000
 #define DEFAULT_NUM_THREADS 4
-
-/**
- * Comparateur pour qsort - tri croissant
- */
-int compare_int(const void *a, const void *b) {
-    return (*(int*)a - *(int*)b);
-}
 
 /**
  * Génère un tableau d'entiers aléatoires (parallélisé avec OpenMP)
@@ -128,38 +123,6 @@ void distribute_to_buckets(int *local_data, int local_size, int **buckets,
         if (bucket_id >= num_buckets) bucket_id = num_buckets - 1;
         buckets[bucket_id][bucket_indices[bucket_id]++] = local_data[i];
     }
-}
-
-/**
- * Tri parallèle avec OpenMP (fusion sort ou quicksort selon la taille)
- */
-void parallel_sort(int *arr, int size) {
-    #ifdef _OPENMP
-    // Pour les grands tableaux, utiliser le tri parallèle
-    if (size > 10000) {
-        // Diviser le tableau en sections et trier en parallèle
-        int num_threads = omp_get_max_threads();
-        int chunk_size = size / num_threads;
-        
-        #pragma omp parallel
-        {
-            int tid = omp_get_thread_num();
-            int start = tid * chunk_size;
-            int end = (tid == num_threads - 1) ? size : start + chunk_size;
-            
-            // Tri local de chaque section
-            qsort(arr + start, end - start, sizeof(int), compare_int);
-        }
-        
-        // Fusion des sections triées (version simplifiée)
-        // Pour une vraie implémentation, utiliser un merge sort parallèle
-        qsort(arr, size, sizeof(int), compare_int);
-    } else {
-        qsort(arr, size, sizeof(int), compare_int);
-    }
-    #else
-    qsort(arr, size, sizeof(int), compare_int);
-    #endif
 }
 
 /**
