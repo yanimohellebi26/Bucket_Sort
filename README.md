@@ -92,6 +92,19 @@ Pour trier un bucket, chaque thread trie une section avec `qsort`, puis les sect
 
 `make benchmark-fusion` compare ce tri à la version précédente, qui retriait tout le bucket avec `qsort`.
 
+Médiane de 5 mesures pour 10 millions d'entiers, sur une machine au repos (2 × AMD EPYC 9254, 48 cœurs) :
+
+| Processus × threads | Avant | Après | Gain |
+|---|---|---|---|
+| 1 × 1 | 1,508 s | 1,291 s | ×1,17 |
+| 1 × 2 | 0,942 s | 0,669 s | ×1,41 |
+| 1 × 4 | 0,687 s | 0,359 s | ×1,91 |
+| 1 × 8 | 0,582 s | 0,204 s | ×2,85 |
+| 2 × 4 | 0,357 s | 0,193 s | ×1,85 |
+| 4 × 2 | 0,261 s | 0,200 s | ×1,30 |
+
+Le gain vient surtout des threads : à un seul thread, il se limite au second tri supprimé. Mesures brutes et description de la machine : [`fusion_mesures.csv`](MPI+OpenMP/results/fusion_mesures.csv), [`fusion_machine.txt`](MPI+OpenMP/results/fusion_machine.txt).
+
 ## Résultats
 
 Temps moyens sur 5 exécutions pour 10 millions d'entiers, sur une seule machine ([`MPI/results/`](MPI/results/)) :

@@ -1,0 +1,19 @@
+Date : 2026-12-24
+Cœurs utilisables : 96
+Architecture:                            x86_64
+CPU(s):                                  96
+Model name:                              AMD EPYC 9254 24-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      24
+Socket(s):                               2
+CPU(s) scaling MHz:                      100%
+L2 cache:                                48 MiB (48 instances)
+L3 cache:                                256 MiB (8 instances)
+NUMA node(s):                            2
+MemTotal:       1055995668 kB
+Linux 5.14.0-611.49.1.el9_7.x86_64
+gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-11)
+mpirun (Open MPI) 4.1.1
+glibc 2.34
+CFLAGS : -Wall -O3 -std=c99 -fopenmp
+Charge au départ : 0.40 0.17 0.11
