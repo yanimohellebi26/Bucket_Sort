@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/yanimohellebi26/Bucket_Sort/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yanimohellebi26/Bucket_Sort/actions/workflows/ci.yml)
 
+> **In English.** A distributed bucket sort and Top-K extraction in C with MPI, plus a hybrid MPI + OpenMP variant. Every program checks its output against a sequential sort of the same data. On a single machine, 10 million integers are sorted 7.73 times faster with 16 processes than with one, and the 1,000 largest are extracted 9.84 times faster. Speed-up stays close to ideal up to 4 processes, then falls away; the machine's model was not recorded, so absolute times will differ on yours.
+
 Tri distribué et extraction des K plus grandes valeurs (Top-K) en C avec MPI, plus une variante hybride MPI + OpenMP. Chaque programme compare son résultat au tri séquentiel des mêmes données, et des scripts mesurent les temps selon le nombre de processus.
 
 Projet de Master 1, décembre 2025.
